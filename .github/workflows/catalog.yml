@@ -1,0 +1,48 @@
+name: catalog
+
+on:
+  push:
+    branches: [centfox]
+    paths:
+      - "templates/**"
+      - ".centfox/**"
+      - "scripts/**"
+      - ".github/workflows/catalog.yml"
+  pull_request:
+    branches: [centfox]
+    paths:
+      - "templates/**"
+      - ".centfox/**"
+      - "scripts/**"
+      - ".github/workflows/catalog.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # 条目目录是事实源，清单是生成物：这里只校验同步，不在 CI 里回写。
+      - run: node scripts/build-catalog.mjs --check
+      - run: node --test scripts/build-catalog.test.mjs
+
+  purge:
+    # 客户端 centfox-ui-design 的取数顺序是自有镜像 → 本仓库 raw → 本仓库
+    # jsDelivr → 上游兜底。jsDelivr 对 @centfox 浮动引用缓存分支解析最长
+    # 12 小时，purge 刷掉旧清单，避免 raw 不通的用户长期拿到旧版本。
+    needs: check
+    if: github.ref == 'refs/heads/centfox' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Purge jsDelivr cache
+        run: |
+          set -euo pipefail
+          URL="https://purge.jsdelivr.net/gh/aicentos/centfox-design-system-templates@centfox/.centfox/design-templates.json"
+          echo "purging $URL"
+          curl -sS --fail --max-time 60 "$URL" | tee /tmp/purge.json
+          echo
+          # purge 是尽力而为：失败不该让整条流水线红。
+          grep -q '"status": *"finished"' /tmp/purge.json || echo "::warning::jsDelivr purge did not report finished"
+        continue-on-error: true

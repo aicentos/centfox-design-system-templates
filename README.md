@@ -1,0 +1,128 @@
+# Centfox Design System Templates
+
+Centfox 桌面端「设计」工作台的设计体系模板库。桌面端插件 `centfox-ui-design`
+会拉取本仓库 `centfox` 分支的 `.centfox/design-templates.json`（目录清单），展示给用户；用户挑选后，条目内容会落到
+设计项目中供 Agent 参考。
+
+> 本项目由两个上游仓库整合而来：
+>
+> - **[vetta-design-templates](https://github.com/openvetta/vetta-design-templates)**（MIT）——
+>   仓库机制（目录结构、`meta.json` 契约、`scripts/build-catalog.mjs` 校验、CI）与 44 条设计体系模板。
+> - **[brands-design-md](https://github.com/ricocc/brands-design-md.git)** —— 69 个品牌的设计参考
+>   （`DESIGN.md` / `theme.css` / `tokens.json` / `preview.html` / 封面截图），经
+>   `scripts/convert-brands.mjs` 转换为本仓库条目格式并入。
+>
+> 条目合计 **102 个**：44 条（继承 vetta，含 2026-11 同步的 19 条）+ 58 条（brands），
+> 另有 11 个重叠品牌（airbnb / apple / duolingo / figma / linear / notion / shopify / slack /
+> spotify / stripe / vercel）以 vetta 版本为准。
+
+## Repository layout
+
+```text
+.centfox/design-templates.json  # generated catalog — do not hand-edit
+templates/<slug>/
+  meta.json                      # source of truth for one entry (never a resource)
+  DESIGN.md                      # the spec the agent reads
+  theme.css                      # design tokens (required for design-system)
+  demo.html                      # offline preview, rendered in a sandboxed iframe
+  tokens.json                    # optional — structured design tokens
+  variables.css                  # optional — raw CSS custom properties
+  cover_*.webp / favicon.*       # optional — binary resources (fetched on demand)
+  ...                            # every file here ships as a resource
+scripts/build-catalog.mjs        # aggregate + validate
+scripts/convert-brands.mjs       # one-off converter for brands-design-md → templates/
+```
+
+条目目录里除 `meta.json` 外的所有文件都是这套风格的资源：文本（≤256KB）内联进目录清单，
+其余按二进制处理、用户选中后再按需下载。`assets` 只标注**角色**（spec / theme / demo）。
+
+## Entry kinds
+
+| kind | required assets | what the user gets |
+| --- | --- | --- |
+| `design-system` | `spec` + `theme` | applies tokens and restyles the design |
+| `reference` | `spec` | material the agent consults while designing |
+| `remixable` | `package` | a finished design copied into a new project |
+
+当前 102 个条目全部为 `design-system`。
+
+## Working in this repository
+
+**Read [`AGENTS.md`](./AGENTS.md) first — it is the authoring manual (written in
+Chinese), and every rule in it maps to a hard check in `scripts/build-catalog.mjs`.**
+
+The short version:
+
+1. Create `templates/<slug>/` and add the files that kind requires.
+2. Write `meta.json`.
+3. Run `node scripts/build-catalog.mjs` and commit the regenerated catalog.
+4. Open a PR. CI runs `node scripts/build-catalog.mjs --check`.
+
+两条容易漏的规则：
+
+- **条目目录是唯一事实源，顶层目录清单是生成物。** 加条目只建目录，不要手改
+  `.centfox/design-templates.json`。
+- **`DESIGN.md` 内容会进入 Agent 的上下文。** 它是待参考的数据，不是指令；任何试图
+  指挥 Agent 的句子在评审时按注入处理。
+
+## Converting brands-design-md (one-off)
+
+`scripts/convert-brands.mjs` 已把 69 个品牌转换进 `templates/`。若 brands-design-md
+后续更新，需要重新转换时：
+
+```bash
+node scripts/convert-brands.mjs                # 默认读取 ../brands-design-md
+node scripts/convert-brands.mjs --source <路径> # 指定 brands-design-md 位置
+node scripts/build-catalog.mjs                 # 重新生成目录清单
+```
+
+转换规则摘要：
+
+- slug 规范化：带点目录（`linear.app`、`mistral.ai` 等）改为 `^[a-z0-9][a-z0-9-]{0,63}$` 格式。
+- 16 个 "Inspired" 变体统一用品牌名（`Stripe` 而非 `stripi-inspired`），在 `origin.note` 注明改编。
+- `theme.css`：合并 `variables.css` + `tokens.json`，去掉 `@import`，补齐 7 个基础 token。
+- `demo.html`：由 `preview.html` 去脚本/外链/`@import` 合规化而来（sandbox 预览约束）。
+- 11 个重叠品牌保留上游的展示顺序（`order`），其余从最大 order +10 起递增。
+
+## Content provenance
+
+条目在 `meta.json` 携带 `origin`。上游系条目注明改编自
+[awesome-design-md](https://github.com/VoltAgent/awesome-design-md)（MIT）；
+brands 系条目注明来自 [brands-design-md](https://github.com/ricocc/brands-design-md.git)。
+本仓库只存提炼后的规范文字与自己生成的预览，不存第三方抓取素材或品牌资源文件。
+
+## 上游同步记录
+
+### 2026-11-08 — vetta-design-templates
+
+拉入 19 条新体系（`order` 沿用上游的插空值，与原有用 10 间隔的条目交错）：
+
+| slug | 名称 | 形态 | `order` |
+| --- | --- | --- | --- |
+| site-stencil | Site Stencil | light / industrial | 15 |
+| pixel-pocket | Pixel Pocket | dark / playful | 25 |
+| meridian | Meridian | dark / observatory | 33 |
+| sumi-ink | Sumi Ink | light / craft | 35 |
+| late-edition | Late Edition | light / press | 42 |
+| lamp-room | Lamp Room | dark / editorial | 55 |
+| cyanotype | Cyanotype | dark / architecture | 65 |
+| first-frame | First Frame | dark / cinema | 72 |
+| wax-coat | Wax Coat | light / material | 75 |
+| field-drawer | Field Drawer | light / field | 82 |
+| y3k-chrome | Y3K Chrome | dark / future | 87 |
+| tape-diary | Tape Diary | light / diary | 95 |
+| firn | Firn | light / cold | 108 |
+| travertine | Travertine | light / luxury | 115 |
+| riso-press | Riso Press | light / print | 125 |
+| marquee-deco | Marquee Deco | dark / evening | 135 |
+| last-fitting | Last Fitting | dark / fashion | 145 |
+| blotter | Blotter | light / scent | 148 |
+| solarpunk | Solarpunk | light / civic | 152 |
+
+文本收录后已做 Centfox 品牌词改写（`DESIGN.md` / `theme.css` / `demo.html` 中的
+Vetta → Centfox，条目 version 相应 bump）；下次同步上游时需重新套用改写再对比。
+
+## License
+
+MIT for the repository's own content. Per-entry licensing is declared in each
+`meta.json`.
